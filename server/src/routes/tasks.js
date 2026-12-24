@@ -115,6 +115,9 @@ router.patch('/tasks/:taskId', requireAuth, async (req, res) => {
   }
 
   const board = await Board.findByPk(task.boardId);
+  if (!board) {
+    return res.status(404).json({ error: 'NOT_FOUND', message: 'Panoul nu există.' });
+  }
   req.projectId = board.projectId;
   return requireProjectMember(req, res, async () => {
     const { title, description, priority, status, columnId, dueDate, version } = req.body || {};
@@ -153,7 +156,12 @@ router.patch('/tasks/:taskId', requireAuth, async (req, res) => {
     const updated = await sequelize.transaction(async (t) => {
       const prevVersion = task.version;
       const prevStatus = task.status;
-      const shouldBumpVersion = !transitionCheck.noop || title !== undefined || description !== undefined || priority !== undefined || dueDate !== undefined;
+      const shouldBumpVersion =
+        !transitionCheck.noop ||
+        title !== undefined ||
+        description !== undefined ||
+        priority !== undefined ||
+        dueDate !== undefined;
 
       await task.update(
         {
@@ -201,6 +209,7 @@ router.get('/tasks/:taskId/history', requireAuth, async (req, res) => {
   const task = await Task.findByPk(req.params.taskId);
   if (!task) return res.status(404).json({ error: 'NOT_FOUND', message: 'Sarcina nu există.' });
   const board = await Board.findByPk(task.boardId);
+  if (!board) return res.status(404).json({ error: 'NOT_FOUND', message: 'Panoul nu există.' });
   req.projectId = board.projectId;
   return requireProjectMember(req, res, async () => {
     const history = await TaskHistory.findAll({
@@ -225,6 +234,7 @@ router.post('/tasks/:taskId/comments', requireAuth, async (req, res) => {
   const task = await Task.findByPk(req.params.taskId);
   if (!task) return res.status(404).json({ error: 'NOT_FOUND', message: 'Sarcina nu există.' });
   const board = await Board.findByPk(task.boardId);
+  if (!board) return res.status(404).json({ error: 'NOT_FOUND', message: 'Panoul nu există.' });
   req.projectId = board.projectId;
 
   return requireProjectMember(req, res, async () => {
@@ -233,6 +243,14 @@ router.post('/tasks/:taskId/comments', requireAuth, async (req, res) => {
       authorId: req.user.id,
       body: String(body).trim()
     });
+
+    req.app.get('rtmHub')?.broadcastToProject(req.projectId, {
+      type: 'COMMENT_ADDED',
+      projectId: req.projectId,
+      taskId: task.id,
+      comment
+    });
+
     return res.status(201).json(comment);
   });
 });

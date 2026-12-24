@@ -1,3 +1,4 @@
+import integrationRoutes from './routes/integrations.js';
 import express from 'express';
 import cors from 'cors';
 import { env } from './config/env.js';
@@ -16,6 +17,7 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/projects', projectRoutes);
   app.use('/api', taskRoutes);
+  app.use('/api', integrationRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'NOT_FOUND', message: 'Ruta nu există.' });
